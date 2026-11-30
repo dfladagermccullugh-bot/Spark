@@ -54,6 +54,7 @@ class SparkSettings(BaseSettings):
     stall_check_interval_minutes: int = 30
     min_hours_between_nudges: float = 4.0
     stall_threshold_multiplier: float = 2.0
+    stall_min_hours: float = 12.0
 
     # Phase 4: Intelligence
     daily_digest_enabled: bool = True

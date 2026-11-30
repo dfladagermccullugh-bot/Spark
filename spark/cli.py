@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import typer
+import typer.core
 from rich.console import Console
 from rich.table import Table
 
@@ -792,6 +793,7 @@ def check(
         min_hours_between_nudges=settings.min_hours_between_nudges,
         max_daily_nudges=settings.max_daily_nudges,
         stall_multiplier=settings.stall_threshold_multiplier,
+        min_hours=settings.stall_min_hours,
         force=force,
     )
     if not stalls:
@@ -843,11 +845,48 @@ def check(
         raise typer.Exit(1)
 
 
-@app.command()
+class _GreedyNumbersCommand(typer.core.TyperCommand):
+    """Rewrite `--multiplier 2 4 8` / `--min-hours 0 6 12` into one flag per value.
+
+    typer list options take one value per flag; the spilled numbers would land in
+    the path argument and, with two multi-value options, could not be told apart.
+    """
+
+    _GREEDY = ("--multiplier", "--min-hours")
+
+    def parse_args(self, ctx, args):
+        import re
+
+        out: list[str] = []
+        flag = None
+        pending = False  # flag seen but no value emitted yet
+        for tok in args:
+            if tok in self._GREEDY:
+                if pending:
+                    out.append(flag)
+                flag, pending = tok, True
+            elif flag and re.fullmatch(r"\d+(\.\d+)?", tok) and not Path(tok).exists():
+                out += [flag, tok]
+                pending = False
+            else:
+                if pending:
+                    out.append(flag)
+                flag, pending = None, False
+                out.append(tok)
+        if pending:
+            out.append(flag)
+        return super().parse_args(ctx, out)
+
+
+@app.command(cls=_GreedyNumbersCommand)
 def backtest(
     paths: list[str] = typer.Argument(..., help="Git repositories to replay"),
     multiplier: list[float] = typer.Option(
         [2.0], "--multiplier", help="Stall multiplier (repeat the flag or list values: 2 4 8)"
+    ),
+    min_hours: list[float] = typer.Option(
+        [0.0], "--min-hours",
+        help="Minimum stall threshold floor in hours (list values: 0 6 12)",
     ),
     all_branches: bool = typer.Option(False, "--all-branches", help="Use git log --all"),
     as_of: str = typer.Option(None, "--as-of", help="YYYY-MM-DD (UTC); default today"),
@@ -872,6 +911,7 @@ def backtest(
         else:
             repos.append(tok)
     mults = sorted(set(mults))
+    floors = sorted(set(min_hours))
     if not repos:
         console.print("[red]No repository paths given.[/red]")
         raise typer.Exit(1)
@@ -891,7 +931,7 @@ def backtest(
             raise typer.Exit(1)
 
     try:
-        report = run_backtest(repos, mults, all_branches, as_of_dt)
+        report = run_backtest(repos, mults, all_branches, as_of_dt, floors)
     except subprocess.CalledProcessError as err:
         detail = (err.stderr or "").strip()
         from rich.markup import escape
@@ -900,6 +940,8 @@ def backtest(
 
     command = "spark backtest " + " ".join(repos)
     command += " --multiplier " + " ".join(f"{m:g}" for m in mults)
+    if floors != [0.0]:
+        command += " --min-hours " + " ".join(f"{h:g}" for h in floors)
     if all_branches:
         command += " --all-branches"
     command += f" --as-of {as_of_dt.date().isoformat()}"

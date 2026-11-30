@@ -151,6 +151,43 @@ window at the as-of date; excluded from every share). Shares are `k/n` over non-
 - Edge case the data exposed: for very bursty repos `round(avg_gap, 1)` rounds to 0.0h, so the
   threshold is 0 and production would call any pause a stall (median 0.0h to alert for
   everyday_watcher, and Spark with `--all-branches`, in the per-repo tables). A minimum baseline
-  is the obvious follow-up; not changed here.
+  is the obvious follow-up; addressed in [Minimum threshold](#minimum-threshold) below.
 - `resumed_14d` (return 7 to 14 days after the alert) is my addition to the original four
   labels, so every alert gets exactly one label.
+
+## Minimum threshold
+
+The backtest showed the threshold collapsing to ~0h for bursty repos, so the stall rule is now
+`threshold = max(avg_gap * multiplier, stall_min_hours)`. Sweep (as-of 2026-11-23, default
+checkouts), full tables in `docs/backtest-floor-2026-11.md`:
+
+```
+.venv/bin/python -m spark backtest /workspace/spark-backtest-repos/* --multiplier 2 4 8 --min-hours 0 6 12 24 48 --as-of 2026-11-23 --out docs/backtest-floor-2026-11.md
+```
+
+| Setting | Commits | Active wks | Alerts | Alerts/active wk | resumed_24h | resumed_7d | resumed_14d | real_stall | censored | Resumed within 24h | Resumed within 7d | Real-stall precision | Missed | Median h to alert |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pooled x2 floor 0h | 396 | 18 | 61 | 3.39 | 44 | 0 | 1 | 12 | 4 | 77% (44/57) | 77% (44/57) | 21% (12/57) | 0 | 0.6 |
+| Pooled x2 floor 6h | 396 | 18 | 29 | 1.61 | 12 | 0 | 1 | 12 | 4 | 48% (12/25) | 48% (12/25) | 48% (12/25) | 0 | 6.0 |
+| Pooled x2 floor 12h | 396 | 18 | 25 | 1.39 | 9 | 0 | 1 | 12 | 3 | 41% (9/22) | 41% (9/22) | 55% (12/22) | 0 | 12.0 |
+| Pooled x2 floor 24h | 396 | 18 | 16 | 0.89 | 0 | 0 | 2 | 11 | 3 | 0% (0/13) | 0% (0/13) | 85% (11/13) | 0 | 24.0 |
+| Pooled x2 floor 48h | 396 | 18 | 16 | 0.89 | 0 | 0 | 2 | 11 | 3 | 0% (0/13) | 0% (0/13) | 85% (11/13) | 0 | 48.0 |
+| Pooled x4 floor 12h | 396 | 18 | 25 | 1.39 | 9 | 0 | 1 | 12 | 3 | 41% (9/22) | 41% (9/22) | 55% (12/22) | 0 | 12.0 |
+| Pooled x8 floor 12h | 396 | 18 | 24 | 1.33 | 9 | 0 | 1 | 12 | 2 | 41% (9/22) | 41% (9/22) | 55% (12/22) | 0 | 12.0 |
+
+**Rule (x2 rows):** keep floors where `missed == 0` and the `real_stall` count is not lower than at
+floor 0 (a later alert can turn a real stall into `resumed_14d` without counting as missed); of
+those take the best real-stall precision (exact k/n comparison), the smaller floor on a tie.
+Floors 24h and 48h lose one real stall (12 to 11) so they are out; of 0/6/12h, 12h has the best
+precision (12/22 = 55%), so `stall_min_hours = 12`. The multiplier stays 2.0. Cost: 12h also
+suppresses the quick-return alerts (resumed_24h drops from 44 to 9) and alerts per active week
+fall from 3.39 to 1.39.
+
+Caveats: small histories (396 commits, 18 active weeks pooled); squash-merged default branches;
+commits only (the daemon's file watcher also resets the clock, so production alerts less);
+results depend on the as-of date; and "misses no real stall" is read conservatively as above.
+Side effect: a project whose baseline rounds to 0.0h used to get confidence 0.0 even when stalled
+(the `threshold > 0` guard in `stall_detector.py`); with the 12h floor it now gets a real
+confidence value, so downstream nudge logic sees a non-zero confidence for those projects.
+
+The all-branches floor sweep was not run.
