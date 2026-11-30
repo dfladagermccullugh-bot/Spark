@@ -1,8 +1,10 @@
 """Deterministic backtest of the stall rule on real git history.
 
 Pure computation plus one `git log` call: no DB, network or LLM. The replay
-copies the production rule exactly: threshold = round(avg_gap, 1) * multiplier,
-and a stall fires when hours since the last commit is strictly greater.
+copies the production rule exactly: threshold = max(round(avg_gap, 1) * multiplier,
+min_hours), and a stall fires when hours since the last commit is strictly greater.
+`min_hours` (default 0) is the optional minimum-threshold floor; with 0 the result
+is identical to the plain multiplier rule.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from spark.core.rhythm import commit_gap_stats
+from spark.core.stall_detector import stall_threshold
 
 RESUMED_24H = "resumed_24h"
 RESUMED_7D = "resumed_7d"
@@ -59,7 +62,7 @@ def _hours(delta) -> float:
 
 
 def replay(
-    timestamps: list[datetime], multiplier: float, end: datetime
+    timestamps: list[datetime], multiplier: float, end: datetime, min_hours: float = 0.0
 ) -> tuple[list[Alert], int]:
     """Replay the stall rule over every silence. Returns (alerts, missed)."""
     ts = sorted(timestamps)
@@ -72,7 +75,7 @@ def replay(
         nxt = ts[i + 1] if i + 1 < len(ts) else None
         silence_end = nxt if nxt is not None else end
         base = round(commit_gap_stats([t for t in ts if t <= p])[0], 1)
-        thr = base * multiplier
+        thr = stall_threshold(base, multiplier, min_hours)
         silence_h = _hours(silence_end - p)
         if silence_h > thr:
             a = p + timedelta(hours=thr)
@@ -103,9 +106,13 @@ def _active_weeks(timestamps: list[datetime]) -> int:
 
 
 def analyze_repo(
-    name: str, timestamps: list[datetime], multiplier: float, end: datetime
+    name: str,
+    timestamps: list[datetime],
+    multiplier: float,
+    end: datetime,
+    min_hours: float = 0.0,
 ) -> RepoResult:
-    alerts, missed = replay(timestamps, multiplier, end)
+    alerts, missed = replay(timestamps, multiplier, end, min_hours)
     return RepoResult(name, len(timestamps), _active_weeks(timestamps), alerts, missed)
 
 
@@ -145,6 +152,7 @@ def run_backtest(
     multipliers: list[float],
     all_branches: bool,
     as_of: datetime,
+    min_hours: list[float] | None = None,
 ) -> dict:
     """Per repo and pooled summaries for each multiplier (aggregates only)."""
     history = [
@@ -157,12 +165,25 @@ def run_backtest(
         "pooled": {},
         "repos": {},
     }
+    if min_hours is None or list(min_hours) == [0.0]:
+        for m in multipliers:
+            results = [analyze_repo(n, ts, m, as_of) for n, ts in history]
+            report["pooled"][_mkey(m)] = summarize(results)
+            report["repos"][_mkey(m)] = [
+                {"name": r.name, **summarize([r])} for r in results
+            ]
+        return report
+    report["min_hours"] = [_mkey(h) for h in min_hours]
+    report["settings"] = []
     for m in multipliers:
-        results = [analyze_repo(n, ts, m, as_of) for n, ts in history]
-        report["pooled"][_mkey(m)] = summarize(results)
-        report["repos"][_mkey(m)] = [
-            {"name": r.name, **summarize([r])} for r in results
-        ]
+        for h in min_hours:
+            key = f"{_mkey(m)}/{_mkey(h)}"
+            results = [analyze_repo(n, ts, m, as_of, h) for n, ts in history]
+            report["settings"].append([key, f"x{_mkey(m)} floor {_mkey(h)}h"])
+            report["pooled"][key] = summarize(results)
+            report["repos"][key] = [
+                {"name": r.name, **summarize([r])} for r in results
+            ]
     return report
 
 
@@ -209,12 +230,25 @@ def render_markdown(report: dict, command: str) -> str:
         f"- As-of date: {report['as_of']} (UTC midnight)",
         f"- Branches: {branches}",
         f"- Reproduce: `{command}`",
+        *(
+            [f"- Minimum threshold floors (h): {', '.join(report['min_hours'])}"]
+            if "min_hours" in report else []
+        ),
         "",
         "Shares use resolved (non-censored) alerts as the denominator, shown as k/n.",
         "",
         "## Pooled",
         "",
     ]
+    settings = report.get("settings")
+    if settings:
+        lines += _table(
+            "Setting", [(f"Pooled {label}", report["pooled"][k]) for k, label in settings]
+        )
+        for k, label in settings:
+            lines += [f"## Per repo, {label}", ""]
+            lines += _table("Repo", [(r["name"], r) for r in report["repos"][k]])
+        return "\n".join(lines)
     lines += _table(
         "Setting",
         [(f"Pooled x{m}", report["pooled"][m]) for m in report["multipliers"]],
