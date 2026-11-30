@@ -295,6 +295,7 @@ class SparkDaemon:
             min_hours_between_nudges=self.settings.min_hours_between_nudges,
             max_daily_nudges=self.settings.max_daily_nudges,
             stall_multiplier=self.settings.stall_threshold_multiplier,
+            min_hours=self.settings.stall_min_hours,
         )
 
         if not stalls:

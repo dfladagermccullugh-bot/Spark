@@ -84,9 +84,15 @@ def _daily_nudge_count() -> int:
         return count
 
 
+def stall_threshold(avg_gap: float, multiplier: float, min_hours: float = 0.0) -> float:
+    """Hours of silence after which a stall fires: ``max(avg_gap * multiplier, min_hours)``."""
+    return max(avg_gap * multiplier, min_hours)
+
+
 def check_project_stall(
     project_id: str,
     stall_multiplier: float = 2.0,
+    min_hours: float = 0.0,
 ) -> StallResult:
     """Check if a single project has stalled.
 
@@ -109,7 +115,7 @@ def check_project_stall(
 
         baseline = project.activity_baseline or {}
         avg_gap = baseline.get("avg_commit_gap_hours", 24.0)
-        threshold = avg_gap * stall_multiplier
+        threshold = stall_threshold(avg_gap, stall_multiplier, min_hours)
 
         if project.last_activity_at is None:
             hours_since = 999.0
@@ -125,10 +131,17 @@ def check_project_stall(
         else:
             confidence = 0.0
 
-        reason = (
-            f"{hours_since:.1f}h since last activity vs {threshold:.1f}h threshold "
-            f"({avg_gap:.1f}h avg * {stall_multiplier}x)"
-        )
+        if min_hours > avg_gap * stall_multiplier:
+            reason = (
+                f"{hours_since:.1f}h since last activity vs {threshold:.1f}h threshold "
+                f"(floor {min_hours:g}h applied; {avg_gap:.1f}h avg * {stall_multiplier}x "
+                f"= {avg_gap * stall_multiplier:.1f}h)"
+            )
+        else:
+            reason = (
+                f"{hours_since:.1f}h since last activity vs {threshold:.1f}h threshold "
+                f"({avg_gap:.1f}h avg * {stall_multiplier}x)"
+            )
 
         return StallResult(
             project_id=project_id,
@@ -149,6 +162,7 @@ def detect_stalls(
     max_daily_nudges: int = 3,
     stall_multiplier: float = 2.0,
     force: bool = False,
+    min_hours: float = 0.0,
 ) -> list[StallResult]:
     """Check all active projects for stalls, respecting quiet hours and rate limits.
 
@@ -182,7 +196,7 @@ def detect_stalls(
             logger.debug(f"Recently nudged {pname}, skipping")
             continue
 
-        result = check_project_stall(pid, stall_multiplier)
+        result = check_project_stall(pid, stall_multiplier, min_hours)
         if result.is_stalled:
             stalled.append(result)
             logger.info(f"Stall detected: {pname} - {result.reason}")
