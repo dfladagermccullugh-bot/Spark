@@ -890,6 +890,7 @@ def backtest(
     ),
     all_branches: bool = typer.Option(False, "--all-branches", help="Use git log --all"),
     as_of: str = typer.Option(None, "--as-of", help="YYYY-MM-DD (UTC); default today"),
+    ci: bool = typer.Option(False, "--ci", help="Add Wilson 95% intervals to k/n shares"),
     out: Path = typer.Option(None, "--out", help="Write the markdown report here"),
     json_out: Path = typer.Option(None, "--json", help="Write the JSON report here"),
 ):
@@ -944,8 +945,10 @@ def backtest(
         command += " --min-hours " + " ".join(f"{h:g}" for h in floors)
     if all_branches:
         command += " --all-branches"
+    if ci:
+        command += " --ci"
     command += f" --as-of {as_of_dt.date().isoformat()}"
-    md = render_markdown(report, command)
+    md = render_markdown(report, command, ci=ci)
     typer.echo(md)
     if out:
         out.write_text(md + "\n", encoding="utf-8")

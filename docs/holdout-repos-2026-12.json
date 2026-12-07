@@ -1,0 +1,336 @@
+{
+ "rule": "Pre-registered held-out repo selection for Spark's stall-alarm backtest (PM, 2026-12-06).\nRule (fixed before any scoring):\n  For each language in [Python, TypeScript]: GitHub search\n    language:<L> created:2025-06-01..2025-12-31 stars:5..50 fork:false archived:false, sort=stars desc, 100 results.\n  Walk results in that order, skip Organization owners and repos already in the training set,\n  clone with --filter=blob:none, and keep a repo if (on its default branch, as of 2026-12-06):\n    - 40 <= commits <= 1500\n    - top author email has >= 90% of non-bot commits (solo builder)\n    - first-to-last commit span >= 56 days\n  Stop at 6 kept repos per language (12 total). Record full_name + HEAD SHA in manifest.json.\n",
+ "selected_at": "2026-12-06T18:14:47-08:00",
+ "repos": [
+  {
+   "full_name": "ankushthakur2007/miyami_websearch_tool",
+   "language": "Python",
+   "stars": 50,
+   "commits": 70,
+   "top_author_share": 1.0,
+   "span_days": 327,
+   "head": "27bc46930a01cec6f83a2bc8a49e7f3ebfa837d3"
+  },
+  {
+   "full_name": "Aaaaamadeus/ComiTrans",
+   "language": "Python",
+   "stars": 50,
+   "commits": 242,
+   "top_author_share": 0.946,
+   "span_days": 354,
+   "head": "a669c4c4d86d3e673ef42e2768e9eac1cb26cdf7"
+  },
+  {
+   "full_name": "lucidrains/simplicial-attention",
+   "language": "Python",
+   "stars": 50,
+   "commits": 55,
+   "top_author_share": 1.0,
+   "span_days": 59,
+   "head": "ce34f62fc3b5dfc612d3bc874d8e9e68c1e18e93"
+  },
+  {
+   "full_name": "Jiachen-T-Wang/GhostSuite",
+   "language": "Python",
+   "stars": 50,
+   "commits": 320,
+   "top_author_share": 1.0,
+   "span_days": 321,
+   "head": "72ac352ae05436275e154b59334e5cb343b96339"
+  },
+  {
+   "full_name": "mihailthebuilder/librethinker-extension",
+   "language": "Python",
+   "stars": 50,
+   "commits": 106,
+   "top_author_share": 1.0,
+   "span_days": 221,
+   "head": "e85ff4b1d7ba55ae92836ba7e845e4770488dd77"
+  },
+  {
+   "full_name": "ishandutta0098/atlas",
+   "language": "Python",
+   "stars": 50,
+   "commits": 64,
+   "top_author_share": 1.0,
+   "span_days": 214,
+   "head": "a640384dfdbe2f6b8b123019d24d503a2686dbea"
+  },
+  {
+   "full_name": "kakawaa/test_flow",
+   "language": "TypeScript",
+   "stars": 50,
+   "commits": 96,
+   "top_author_share": 1.0,
+   "span_days": 133,
+   "head": "397d06619c021dfef923e66ad3ec5c93a1068ad7"
+  },
+  {
+   "full_name": "Anmol-Baranwal/form-builder",
+   "language": "TypeScript",
+   "stars": 50,
+   "commits": 68,
+   "top_author_share": 1.0,
+   "span_days": 256,
+   "head": "a35c63774280583eef77ca6aa0d4f7a759404cf5"
+  },
+  {
+   "full_name": "ceilf6/DayMate",
+   "language": "TypeScript",
+   "stars": 50,
+   "commits": 227,
+   "top_author_share": 0.943,
+   "span_days": 236,
+   "head": "96a4ca1cbab077fef2078c51e7c069d0db934364"
+  },
+  {
+   "full_name": "mralexsaavedra/spotiarr",
+   "language": "TypeScript",
+   "stars": 50,
+   "commits": 997,
+   "top_author_share": 0.906,
+   "span_days": 209,
+   "head": "b4098aef941517c2ed471f8b5db12a84611e5260"
+  },
+  {
+   "full_name": "jcfischer/supertag-cli",
+   "language": "TypeScript",
+   "stars": 50,
+   "commits": 426,
+   "top_author_share": 0.962,
+   "span_days": 305,
+   "head": "c8f42bf62115f533884da01bcc4d817f35bbf9ae"
+  },
+  {
+   "full_name": "npstorey/civic-ai-tools",
+   "language": "TypeScript",
+   "stars": 50,
+   "commits": 588,
+   "top_author_share": 0.976,
+   "span_days": 387,
+   "head": "a9297bb259f3095e76a2dbf7f4af319862e01092"
+  }
+ ],
+ "rejected": [
+  [
+   "huanranchen/LLMLandscape",
+   "commits=1"
+  ],
+  [
+   "phith0n/v2srt",
+   "commits=10"
+  ],
+  [
+   "fanjinjinedu/huggingface-gemini-business2API",
+   "commits=6"
+  ],
+  [
+   "aradlein/hass-agent-llm",
+   "commits=22"
+  ],
+  [
+   "CirqueiraDev/SK-Builder",
+   "commits=24"
+  ],
+  [
+   "Amirrdoustdar/fastclean",
+   "top_author_share=0.58"
+  ],
+  [
+   "Fucov/BUAASignTool",
+   "commits=24"
+  ],
+  [
+   "huka81/decision-intelligence-runtime",
+   "top_author_share=0.89"
+  ],
+  [
+   "mirzayasirabdullahbaig07/Diabetes-Prediction-Model",
+   "commits=16"
+  ],
+  [
+   "kweinmeister/agentitest",
+   "commits=24"
+  ],
+  [
+   "gabrielserrao/pyrestoolbox-mcp",
+   "commits=27"
+  ],
+  [
+   "ekomsSavior/SCAMTRACK",
+   "commits=38"
+  ],
+  [
+   "Fryyyyy/zeekr_ev_api",
+   "top_author_share=0.46"
+  ],
+  [
+   "NotNahid/Transcription",
+   "commits=2"
+  ],
+  [
+   "glazperle/kimai_mcp",
+   "top_author_share=0.71"
+  ],
+  [
+   "flyben97/Chemia",
+   "commits=20"
+  ],
+  [
+   "lbliii/bengal",
+   "commits=3939"
+  ],
+  [
+   "GeorgeWuzy/CEDex-Grasp",
+   "top_author_share=0.58"
+  ],
+  [
+   "joshua-m-connors/cyber-incident-mcmc-pymc",
+   "span_days=45"
+  ],
+  [
+   "Michaelliv/agentbox",
+   "commits=4"
+  ],
+  [
+   "WheatCao/ICCV2025-IRGPT",
+   "commits=28"
+  ],
+  [
+   "Ashx098/sft-play",
+   "commits=22"
+  ],
+  [
+   "hwfengcs/VeriGraph",
+   "commits=13"
+  ],
+  [
+   "SaniyaLadanavar16/air-canvas",
+   "commits=1"
+  ],
+  [
+   "cmots/UniSS",
+   "commits=13"
+  ],
+  [
+   "Priyadarshini-K176/Credit-Risk-Model",
+   "commits=16"
+  ],
+  [
+   "RoboCubPilot/g1_deploy_mujoco",
+   "commits=3"
+  ],
+  [
+   "satya-sovan/docker-autoheal",
+   "top_author_share=0.82"
+  ],
+  [
+   "MuLIAICHI/MuLIAICHI-n8n-what-the-hell-is-everyone-building",
+   "commits=11"
+  ],
+  [
+   "zazencodes/random-number-mcp",
+   "commits=33"
+  ],
+  [
+   "quasiblob/ComfyUI-EsesImageResize",
+   "commits=7"
+  ],
+  [
+   "lxe/yapyap",
+   "commits=29"
+  ],
+  [
+   "reshamgaire/HandFonted",
+   "commits=12"
+  ],
+  [
+   "LikithMeruvu/AI-Clipping-Software",
+   "commits=16"
+  ],
+  [
+   "win3zz/CVE-2025-5777",
+   "commits=11"
+  ],
+  [
+   "vikrambhat2/MultiAgents-with-Langgraph-TravelItineraryPlanner",
+   "commits=4"
+  ],
+  [
+   "Yuan-ManX/ComfyUI-Hunyuan3D-2.1",
+   "span_days=0"
+  ],
+  [
+   "Syclus123/WebRAGent",
+   "commits=3"
+  ],
+  [
+   "CMarsRover/SciAgentGYM",
+   "commits=16"
+  ],
+  [
+   "matvix90/ai-robo-advisor",
+   "top_author_share=0.67"
+  ],
+  [
+   "deepakn97/pare",
+   "top_author_share=0.58"
+  ],
+  [
+   "tanmayjain-bit/wiggle-claude-skill",
+   "commits=3"
+  ],
+  [
+   "edoigtrd/ubiquite",
+   "span_days=42"
+  ],
+  [
+   "KartikLabhshetwar/Mercurius",
+   "commits=34"
+  ],
+  [
+   "iceener/google-calendar-streamable-mcp-server",
+   "commits=15"
+  ],
+  [
+   "tarikfp/expo-pencilkit-ui",
+   "commits=11"
+  ],
+  [
+   "blazejkustra/react-native-alert",
+   "top_author_share=0.80"
+  ],
+  [
+   "Mianhassam96/MultiMian-Studio",
+   "top_author_share=0.63"
+  ],
+  [
+   "dtonon/fevela",
+   "top_author_share=0.43"
+  ],
+  [
+   "thejustinwalsh/react-concurrent-store",
+   "top_author_share=0.80"
+  ],
+  [
+   "akhrarovsaid/payload-plugin-pagespeed",
+   "top_author_share=0.58"
+  ],
+  [
+   "deonna/google-maps-downloader",
+   "commits=6"
+  ],
+  [
+   "anshuman008/pumpfun-grpc-sniper",
+   "commits=12"
+  ],
+  [
+   "machadop1407/travel-planner-app",
+   "commits=2"
+  ],
+  [
+   "ven-coder/assistsx-js",
+   "top_author_share=0.74"
+  ]
+ ]
+}
