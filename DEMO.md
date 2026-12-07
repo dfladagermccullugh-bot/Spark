@@ -191,3 +191,57 @@ Side effect: a project whose baseline rounds to 0.0h used to get confidence 0.0 
 confidence value, so downstream nudge logic sees a non-zero confidence for those projects.
 
 The all-branches floor sweep was not run.
+
+## Held-out check (12 unseen repos)
+
+The 12h floor was chosen on the same 11 repos it was measured on. Hypotheses and analysis were
+written down before scoring in
+[`docs/holdout-preregistration-2026-12.md`](docs/holdout-preregistration-2026-12.md) (repo list:
+`docs/holdout-repos-2026-12.json`). Full tables: `docs/backtest-holdout-2026-12.md`.
+
+```
+.venv/bin/python -m spark backtest /workspace/spark-holdout-repos/* --multiplier 2 --min-hours 0 6 12 24 48 --as-of 2026-12-06 --ci --out docs/backtest-holdout-2026-12.md
+.venv/bin/python -m spark backtest /workspace/spark-backtest-repos/* --multiplier 2 --min-hours 0 6 12 24 48 --as-of 2026-11-23 --ci --out docs/backtest-floor-2026-11-ci.md
+```
+
+Held-out (12 repos, 3266 commits). Brackets are Wilson 95% intervals:
+
+| Setting | Commits | Active wks | Alerts | Alerts/active wk | resumed_24h | resumed_7d | resumed_14d | real_stall | censored | Resumed within 24h | Resumed within 7d | Real-stall precision | Missed | Median h to alert |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pooled x2 floor 0h | 3266 | 182 | 471 | 2.59 | 260 | 133 | 24 | 52 | 2 | 55% (260/469) [51-60%] | 84% (393/469) [80-87%] | 11% (52/469) [9-14%] | 0 | 6.8 |
+| Pooled x2 floor 6h | 3266 | 182 | 399 | 2.19 | 197 | 124 | 25 | 51 | 2 | 50% (197/397) [45-55%] | 81% (321/397) [77-84%] | 13% (51/397) [10-16%] | 0 | 9.0 |
+| Pooled x2 floor 12h | 3266 | 182 | 359 | 1.97 | 163 | 119 | 24 | 51 | 2 | 46% (163/357) [41-51%] | 79% (282/357) [74-83%] | 14% (51/357) [11-18%] | 0 | 12.0 |
+| Pooled x2 floor 24h | 3266 | 182 | 249 | 1.37 | 77 | 99 | 20 | 51 | 2 | 31% (77/247) [26-37%] | 71% (176/247) [65-77%] | 21% (51/247) [16-26%] | 0 | 24.0 |
+| Pooled x2 floor 48h | 3266 | 182 | 175 | 0.96 | 38 | 68 | 20 | 48 | 1 | 22% (38/174) [16-29%] | 61% (106/174) [54-68%] | 28% (48/174) [21-35%] | 0 | 48.0 |
+
+In-sample (the 11 repos from the sweep above), same intervals added:
+
+| Setting | Commits | Active wks | Alerts | Alerts/active wk | resumed_24h | resumed_7d | resumed_14d | real_stall | censored | Resumed within 24h | Resumed within 7d | Real-stall precision | Missed | Median h to alert |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pooled x2 floor 0h | 396 | 18 | 61 | 3.39 | 44 | 0 | 1 | 12 | 4 | 77% (44/57) [65-86%] | 77% (44/57) [65-86%] | 21% (12/57) [12-33%] | 0 | 0.6 |
+| Pooled x2 floor 6h | 396 | 18 | 29 | 1.61 | 12 | 0 | 1 | 12 | 4 | 48% (12/25) [30-67%] | 48% (12/25) [30-67%] | 48% (12/25) [30-67%] | 0 | 6.0 |
+| Pooled x2 floor 12h | 396 | 18 | 25 | 1.39 | 9 | 0 | 1 | 12 | 3 | 41% (9/22) [23-61%] | 41% (9/22) [23-61%] | 55% (12/22) [35-73%] | 0 | 12.0 |
+| Pooled x2 floor 24h | 396 | 18 | 16 | 0.89 | 0 | 0 | 2 | 11 | 3 | 0% (0/13) [0-23%] | 0% (0/13) [0-23%] | 85% (11/13) [58-96%] | 0 | 24.0 |
+| Pooled x2 floor 48h | 396 | 18 | 16 | 0.89 | 0 | 0 | 2 | 11 | 3 | 0% (0/13) [0-23%] | 0% (0/13) [0-23%] | 85% (11/13) [58-96%] | 0 | 48.0 |
+
+**Results (pooled x2 rows):**
+- **H1 (no missed stalls at 12h): PASS.** `missed` = 0 at 12h (and at every floor).
+- **H2 (12h precision above 0h): PASS.** 12h real-stall precision 51/357 = 14% [11-18%] vs 52/469
+  = 11% [9-14%] at 0h (exact: 51*469 = 23919 > 52*357 = 18564). The intervals overlap, so this is
+  a point-estimate win that the sample cannot separate from noise.
+- **H3 (PR #9's rule picks 12h again): FAIL.** The rule keeps floors with `missed == 0` and
+  `real_stall` not below the floor-0 count (52). Floors 6h, 12h and 24h have 51 and 48h has 48, so
+  all four lose at least one real stall and only floor 0 qualifies. The rule picks 0h (52/469 = 11%
+  [9-14%]), not 12h. The default is not changed here.
+
+**Honest reading:** the 12h floor did what it was meant to do on unseen repos: alerts per active
+week fall from 2.59 to 1.97 and precision rises slightly, without a missed stall. But the gain is
+small (11% to 14%, overlapping intervals; in-sample it was 21% to 55%) and it costs one real stall
+(52 to 51) that the written rule treats as disqualifying. Precision in the held-out set is low
+everywhere (11-28%) because most alerts are followed by a return within 14 days. The in-sample 55%
+[35-73%] at 12h was optimistic.
+
+Caveats: small n (12 repos, 51 to 52 real stalls); public solo repos are not Dave's habits; commits
+only (the daemon's file watcher also resets the clock, so production alerts less); as-of
+censoring (2 alerts at most are still inside the 14-day window and left out of the shares); the
+chosen-floor default (`stall_min_hours = 12`) is unchanged by this check.
