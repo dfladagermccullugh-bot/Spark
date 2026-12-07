@@ -9,6 +9,7 @@ is identical to the plain multiplier rule.
 
 from __future__ import annotations
 
+import math
 import statistics
 import subprocess
 from dataclasses import dataclass, field
@@ -187,8 +188,28 @@ def run_backtest(
     return report
 
 
-def _pct(k: int, n: int, share: float | None) -> str:
-    return "n/a" if share is None else f"{share * 100:.0f}% ({k}/{n})"
+def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """Wilson score interval for k successes out of n; None when n == 0."""
+    if not 0 <= k <= n:
+        raise ValueError(f"need 0 <= k <= n, got k={k}, n={n}")
+    if n == 0:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
+def _pct(k: int, n: int, share: float | None, ci: bool = False) -> str:
+    if share is None:
+        return "n/a"
+    out = f"{share * 100:.0f}% ({k}/{n})"
+    if ci:
+        iv = wilson_interval(k, n)
+        if iv is not None:
+            out += f" [{iv[0] * 100:.0f}-{iv[1] * 100:.0f}%]"
+    return out
 
 
 def _f(v: float | None, nd: int) -> str:
@@ -202,27 +223,27 @@ _HEADER = (
 )
 
 
-def _row(first: str, s: dict) -> str:
+def _row(first: str, s: dict, ci: bool = False) -> str:
     c = s["counts"]
     n = s["resolved"]
     return (
         f"| {first} | {s['commits']} | {s['active_weeks']} | {s['alerts']} | "
         f"{_f(s['alerts_per_active_week'], 2)} | {c[RESUMED_24H]} | {c[RESUMED_7D]} | "
         f"{c[RESUMED_14D]} | {c[REAL_STALL]} | {c[CENSORED]} | "
-        f"{_pct(c[RESUMED_24H], n, s['share_24h'])} | "
-        f"{_pct(c[RESUMED_24H] + c[RESUMED_7D], n, s['share_7d'])} | "
-        f"{_pct(c[REAL_STALL], n, s['real_stall_precision'])} | {s['missed']} | "
+        f"{_pct(c[RESUMED_24H], n, s['share_24h'], ci)} | "
+        f"{_pct(c[RESUMED_24H] + c[RESUMED_7D], n, s['share_7d'], ci)} | "
+        f"{_pct(c[REAL_STALL], n, s['real_stall_precision'], ci)} | {s['missed']} | "
         f"{_f(s['median_hours_to_alert'], 1)} |"
     )
 
 
-def _table(first: str, rows: list[tuple[str, dict]]) -> list[str]:
+def _table(first: str, rows: list[tuple[str, dict]], ci: bool = False) -> list[str]:
     head = _HEADER.format(first=first)
     sep = "|" + "|".join(["---"] * (head.count("|") - 1)) + "|"
-    return [head, sep, *(_row(label, s) for label, s in rows), ""]
+    return [head, sep, *(_row(label, s, ci) for label, s in rows), ""]
 
 
-def render_markdown(report: dict, command: str) -> str:
+def render_markdown(report: dict, command: str, ci: bool = False) -> str:
     branches = "all branches (--all)" if report["all_branches"] else "default checkout only"
     lines = [
         "# Stall-alarm backtest",
@@ -237,23 +258,29 @@ def render_markdown(report: dict, command: str) -> str:
         "",
         "Shares use resolved (non-censored) alerts as the denominator, shown as k/n.",
         "",
+        *(
+            ["Brackets: Wilson 95% score interval (z = 1.96) for each k/n share.", ""]
+            if ci else []
+        ),
         "## Pooled",
         "",
     ]
     settings = report.get("settings")
     if settings:
         lines += _table(
-            "Setting", [(f"Pooled {label}", report["pooled"][k]) for k, label in settings]
+            "Setting", [(f"Pooled {label}", report["pooled"][k]) for k, label in settings],
+            ci,
         )
         for k, label in settings:
             lines += [f"## Per repo, {label}", ""]
-            lines += _table("Repo", [(r["name"], r) for r in report["repos"][k]])
+            lines += _table("Repo", [(r["name"], r) for r in report["repos"][k]], ci)
         return "\n".join(lines)
     lines += _table(
         "Setting",
         [(f"Pooled x{m}", report["pooled"][m]) for m in report["multipliers"]],
+        ci,
     )
     for m in report["multipliers"]:
         lines += [f"## Per repo, multiplier x{m}", ""]
-        lines += _table("Repo", [(r["name"], r) for r in report["repos"][m]])
+        lines += _table("Repo", [(r["name"], r) for r in report["repos"][m]], ci)
     return "\n".join(lines)
